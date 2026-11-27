@@ -1,0 +1,6 @@
+apiVersion: v2
+name: thumbnail-generator
+description: Helm chart for Cogent Labs Thumbnail Generator
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

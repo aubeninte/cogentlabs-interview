@@ -1,0 +1,19 @@
+{{- if .Values.mongodb.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "thumbnail-generator.fullname" . }}-mongodb
+  labels:
+    {{- include "thumbnail-generator.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mongodb
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.mongodb.port }}
+      targetPort: mongodb
+      name: mongodb
+  selector:
+    app.kubernetes.io/name: {{ include "thumbnail-generator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: mongodb
+{{- end }}

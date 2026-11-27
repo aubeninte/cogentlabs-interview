@@ -1,0 +1,48 @@
+{{- if and .Values.monitoring.enabled .Values.monitoring.alerts.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "thumbnail-generator.fullname" . }}-alerts
+  labels:
+    {{- include "thumbnail-generator.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.alerts.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: thumbnail-generator.sli
+      rules:
+        - alert: ThumbnailApiHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{job=~".*thumbnail-generator.*",status=~"5.."}[5m]))
+              /
+              sum(rate(http_requests_total{job=~".*thumbnail-generator.*"}[5m]))
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Thumbnail API 5xx error rate > 5%"
+            description: "More than 5% of HTTP requests to the Thumbnail API are failing with 5xx errors over the last 5 minutes."
+
+        - alert: ThumbnailApiHighLatency
+          expr: |
+            histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job=~".*thumbnail-generator.*"}[5m])) by (le)) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Thumbnail API p95 latency > 500ms"
+            description: "The 95th percentile HTTP response time has exceeded 500ms for 5 minutes."
+
+        - alert: ThumbnailWorkerDown
+          expr: |
+            kube_deployment_status_replicas_available{deployment=~".*thumbnail-generator.*-worker"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No Thumbnail Worker replicas available"
+            description: "All thumbnail worker pods are unavailable; background image processing is stalled."
+{{- end }}
