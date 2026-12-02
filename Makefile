@@ -12,8 +12,14 @@ CHART_PATH ?= ./charts/thumbnail-generator
 KIND_CONFIG ?= ./infrastructure/kind-config.yaml
 API_LOCAL_PORT ?= 3000
 TEST_IMAGE ?= $(APP_DIR)/src/test/images/good_image_400x400.png
+SAVE_THUMBNAIL ?= false
 
-.PHONY: help build unit-test publish clean cluster-create load-image deploy platform-setup test-all test-api
+# Variables for Observability (kube-prometheus-stack)
+MONITORING_NAMESPACE ?= monitoring
+PROM_RELEASE_NAME ?= kube-prometheus-stack
+prometheus ?= false
+
+.PHONY: help build unit-test publish clean cluster-create load-image monitoring-setup deploy platform-setup port-forward-prometheus port-forward-grafana test-all test-api
 
 help: ## Show this help message
 	@echo "Usage: make [target]"
@@ -52,6 +58,18 @@ load-image: ## Load local Docker image into Kind
 	@echo "Loading local image into Kind..."
 	kind load docker-image $(REGISTRY)/$(IMAGE_NAME):$(TAG) --name $(CLUSTER_NAME)
 
+monitoring-setup: ## Install kube-prometheus-stack (Prometheus, Alertmanager, Grafana)
+	@echo "Adding prometheus-community Helm repo..."
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+	helm repo update >/dev/null
+	@echo "Installing kube-prometheus-stack in namespace '$(MONITORING_NAMESPACE)'..."
+	helm upgrade --install $(PROM_RELEASE_NAME) prometheus-community/kube-prometheus-stack \
+		--namespace $(MONITORING_NAMESPACE) \
+		--create-namespace \
+		--set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=false \
+		--set prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=false \
+		--set grafana.adminPassword=admin
+
 deploy: ## Deploy the Helm chart and wait for workloads to stabilize
 	@echo "Deploying Helm chart to namespace '$(NAMESPACE)'..."
 	helm upgrade --install $(RELEASE_NAME) $(CHART_PATH) \
@@ -65,13 +83,16 @@ deploy: ## Deploy the Helm chart and wait for workloads to stabilize
 	kubectl wait --for=condition=available --timeout=120s deployment/$(RELEASE_NAME)-api -n $(NAMESPACE)
 	kubectl wait --for=condition=available --timeout=120s deployment/$(RELEASE_NAME)-worker -n $(NAMESPACE)
 
-platform-setup: build cluster-create load-image deploy ## Full clean setup: build image, recreate Kind cluster, load image, and deploy Helm chart
+platform-setup: build cluster-create load-image $(if $(filter true,$(prometheus)),monitoring-setup) deploy ## Full clean setup (pass prometheus=true to install kube-prometheus-stack)
 
-# Variables for end to end tests
-SAVE_THUMBNAIL ?= false
+port-forward-prometheus: ## Port-forward Prometheus UI to http://localhost:9090
+	kubectl port-forward -n $(MONITORING_NAMESPACE) svc/$(PROM_RELEASE_NAME)-kube-prome-prometheus 9090:9090
+
+port-forward-grafana: ## Port-forward Grafana UI to http://localhost:3001 (admin/admin)
+	kubectl port-forward -n $(MONITORING_NAMESPACE) svc/$(PROM_RELEASE_NAME)-grafana 3001:80
 
 test-all: SAVE_THUMBNAIL := true
-test-all: test-api ## Run all Kubernetes infrastructure integration tests sequentially
+test-all: test-api ## Run all Kubernetes infrastructure integration tests and download the generated thumbnail
 
 # Macro for handling safe port-forwarding pipelines
 # Usage: $(call run-k8s-test, service_suffix, target_port, local_port, command)

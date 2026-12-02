@@ -33,8 +33,11 @@ spec:
           readinessProbe:
             exec:
               command: ["mongosh", "--eval", "db.adminCommand('ping')"]
+            # With prometheus enable and kind depending on the system, the readiness probe can take a long time
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             {{- toYaml .Values.mongodb.resources | nindent 12 }}
   volumeClaimTemplates:
