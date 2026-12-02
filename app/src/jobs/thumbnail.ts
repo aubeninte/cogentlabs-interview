@@ -2,10 +2,12 @@ import type { ThumbnailJob, ThumbnailJobData } from '../types';
 import { getDatabase } from '../database';
 import { getFile, putFile } from '../storage';
 import sharp from 'sharp';
+import { thumbnailJobsTotal, thumbnailJobDuration } from '../metrics';
 
 // generic error handling function, which updates the job record status to failed
 const processingError = async (model: ThumbnailJobData, error: string) => {
   console.error(error, model.filename);
+  thumbnailJobsTotal.inc({ status: 'failed' });
   model.status = 'failed';
   await getDatabase()
     .collection('thumbnailJob')
@@ -16,6 +18,7 @@ const processingError = async (model: ThumbnailJobData, error: string) => {
 const resizeImage = async (job: ThumbnailJob): Promise<void> => {
   let resized: Buffer;
   let model: ThumbnailJobData;
+  const end = thumbnailJobDuration.startTimer();
   try {
     model = job.attrs.data;
     console.log('Resize job is running for id: ', model._id);
@@ -47,6 +50,9 @@ const resizeImage = async (job: ThumbnailJob): Promise<void> => {
   await getDatabase()
     .collection('thumbnailJob')
     .replaceOne({ _id: model._id }, model);
+
+  thumbnailJobsTotal.inc({ status: 'success' });
+  end();
   console.log('Resize job has completed for id: ', model._id);
 };
 
