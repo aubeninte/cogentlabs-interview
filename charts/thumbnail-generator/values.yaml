@@ -11,8 +11,8 @@ serviceAccount:
   annotations: {}
 
 image:
-  repository: thumbnail-generator
-  tag: "local"
+  repository: aubenint/thumbnail-generator
+  tag: "v0.0.1"
 
 api:
   replicaCount: 2
