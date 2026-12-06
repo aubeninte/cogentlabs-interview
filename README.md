@@ -219,6 +219,7 @@ Both `api` and `worker` are instrumented with `prom-client` (default Node.js run
 - Secrets: Deploy External Secrets Operator (ESO) to sync credentials from AWS Secrets Manager (or HashiCorp Vault) into Kubernetes Secrets with automatic rotation.
 - Zero Static AWS Keys: Use IRSA (OIDC provider is already enabled in the EKS module) or EKS Pod Identity so api and worker pods authenticate to S3 via short-lived IAM roles.
 - Runtime & Network: Enforce Kubernetes Pod Security Standards (restricted), run containers as non-root with readOnlyRootFilesystem: true, drop Linux capabilities, and apply default-deny NetworkPolicy rules (e.g., via Cilium) so only api and worker can reach MongoDB.
+- Container Image Hardening: Refactor the `Dockerfile` into a multi-stage build (a `builder` stage for TypeScript compilation and native dependencies, and a minimal `runner` stage based on a distroless Node.js image) to eliminate shells, package managers, and build tools from the runtime image, reducing image size and CVE attack surface.
 
 
 #### CI/CD & GitOps
