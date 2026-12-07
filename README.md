@@ -104,6 +104,9 @@ Poll 2: status=complete
 Saved thumbnail_207d573b-3092-47ea-92d4-88d1c1950383.png
 ```
 
+**NOTE**: On slow network, the worker can become available before mongodb is fully up and running which could cause a `400 BAD Request` when running the test commands. The fix is to restart the worker pods `kubectl rollout restart deployment thumbnail-generator-worker -n thumbnail-generator`. This will require a fix in the code to exit with a exit code different than 0 or some health check that can be discussed.
+
+
 If deployed with prometheus=true, inspect live targets, metrics, and alert rules:
 
 ```bash
