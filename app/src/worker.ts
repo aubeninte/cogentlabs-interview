@@ -41,4 +41,9 @@ const TASK_TYPES = {
 
 agenda.define(TASK_TYPES.RESIZE_IMAGE, resizeImage);
 
+agenda.on('error', (err: Error) => {
+  console.error('Agenda MongoDB connection error:', err);
+  process.exit(1);
+});
+
 export { agenda, TASK_TYPES };
